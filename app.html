@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat Archive Viewer — read your WhatsApp and Telegram exports locally</title>
+<style>
+  :root{
+    --bg:#0b141a; --panel:#111b21; --panel2:#1f2c34; --line:#2a3942;
+    --text:#e9edef; --muted:#8696a0; --in:#1f2c34; --out:#005c4b;
+    --accent:#25d366; --hl:#ffd54a;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#efeae2; --panel:#ffffff; --panel2:#f0f2f5; --line:#d1d7db;
+      --text:#111b21; --muted:#667781; --in:#ffffff; --out:#d9fdd3; --accent:#00a884; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Tahoma,sans-serif;display:flex;flex-direction:column;height:100dvh}
+  header{background:var(--panel);border-bottom:1px solid var(--line);padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  header .title{font-weight:600;font-size:15px;margin-inline-end:4px}
+  header .sub{color:var(--muted);font-size:12px;width:100%}
+  button,.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+.chatpick{display:block;width:100%;text-align:left;margin:8px 0;padding:14px;border-radius:12px;font-size:15px}
+  button:hover{border-color:var(--accent)}
+  input[type=search]{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:7px 10px;font-size:14px;min-width:180px;flex:1}
+  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px}
+  #drop{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+  .dropbox{border:2px dashed var(--line);border-radius:16px;padding:40px 28px;text-align:center;max-width:520px}
+  .dropbox h1{font-size:20px;margin:0 0 8px}
+  .dropbox p{color:var(--muted);font-size:14px;line-height:1.6}
+  .dropbox .big{font-size:15px;padding:12px 22px;background:var(--accent);color:#06281a;border:none;font-weight:700}
+  #main{flex:1;overflow-y:auto;padding:12px 10px 20px;display:none}
+  .wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:3px}
+  .day{align-self:center;background:var(--panel2);color:var(--muted);font-size:12px;padding:4px 12px;border-radius:8px;margin:14px 0 8px}
+  .sys{align-self:center;background:var(--panel2);color:var(--muted);font-size:12.5px;padding:6px 12px;border-radius:8px;max-width:85%;text-align:center;margin:4px 0}
+  .msg{max-width:78%;padding:6px 9px 5px;border-radius:10px;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #msgmenu{position:fixed;z-index:65;background:var(--panel2);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.45);padding:4px;min-width:150px}
+  #msgmenu button{display:block;width:100%;text-align:start;background:none;border:none;color:var(--text);font-size:14.5px;padding:10px 12px;border-radius:8px;cursor:pointer}
+  #msgmenu button:hover{background:rgba(127,127,127,.15)}
+  .msg .who{font-size:12.5px;font-weight:700;margin-bottom:2px}
+  .msg .time{float:inline-end;font-size:11px;color:var(--muted);margin:10px 0 0 10px}
+  .msg.left{align-self:flex-start;background:var(--in);border-start-start-radius:2px}
+  .msg.right{align-self:flex-end;background:var(--out);border-start-end-radius:2px}
+  .msg.flash{outline:2px solid var(--hl)}
+  .msg img{max-width:100%;border-radius:8px;display:block}
+  .msg video{max-width:100%;border-radius:8px;display:block}
+  .album{display:grid;grid-template-columns:1fr 1fr;gap:2px;border-radius:8px;overflow:hidden}
+  .album .media{line-height:0}
+  .album img,.album video{width:100%;height:100%;object-fit:cover;aspect-ratio:1;border-radius:0}
+  .album.n2 img,.album.n2 video{aspect-ratio:4/3}
+  .album.n3 .media:first-child{grid-column:span 2}
+  .album.n3 .media:first-child img,.album.n3 .media:first-child video{aspect-ratio:2/1}
+  #toast{position:fixed;bottom:76px;left:50%;transform:translateX(-50%);background:var(--panel2);color:var(--text);padding:8px 18px;border-radius:20px;font-size:13.5px;z-index:70;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  .msg audio{width:230px;max-width:100%}
+  .filechip{display:inline-flex;gap:8px;align-items:center;background:rgba(127,127,127,.15);padding:8px 12px;border-radius:8px;color:var(--text);text-decoration:none;font-size:13px}
+  .omitted{font-style:italic;color:var(--muted)}
+  .media{position:relative}
+  .fsbtn{position:absolute;top:6px;inset-inline-end:6px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:6px;font-size:14px;padding:4px 8px;cursor:pointer;z-index:2;line-height:1}
+  #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:60;flex-direction:column}
+  #lbClose{align-self:flex-end;background:none;border:none;color:#fff;font-size:22px;padding:12px 16px;cursor:pointer}
+  #lbBody{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center}
+  #lbBody img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+  #lbBody img.zoomed{max-width:none;max-height:none;width:200%;cursor:zoom-out}
+  #lbBody video{max-width:100%;max-height:100%}
+  .nav{display:none;background:var(--panel);border-top:1px solid var(--line);padding:8px 12px;gap:8px;align-items:center;justify-content:space-between}
+  .nav .pos{color:var(--muted);font-size:12.5px}
+  #results{display:none;background:var(--panel);border-bottom:1px solid var(--line);max-height:38vh;overflow-y:auto}
+  #results .hit{padding:8px 14px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
+  #results .hit:hover{background:var(--panel2)}
+  #results .hit .meta{color:var(--muted);font-size:11.5px}
+  .privacy{color:var(--muted);font-size:12px}
+  a{color:var(--accent)}
+  header{gap:6px}
+  .hrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+  #toolbar{display:none;flex-wrap:nowrap;overflow-x:auto;gap:6px;width:100%;padding-bottom:2px;scrollbar-width:none}
+  #toolbar::-webkit-scrollbar{display:none}
+  #toolbar button,#toolbar label{flex:0 0 auto;border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap}
+  #toolbar button.active{background:var(--accent);color:#06281a;border-color:var(--accent);font-weight:700}
+  button:disabled{opacity:.45;cursor:default}
+  button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  #panel{display:none;background:var(--panel);border-bottom:1px solid var(--line);max-height:62vh;overflow-y:auto;padding:12px 14px}
+  #panel .phead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  #panel .phead b{font-size:15px;flex:1}
+  #panel .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+  #panel label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+  #panel input[type=date],#panel input[type=month]{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px}
+  .timeline{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:thin}
+  .timeline button{flex:0 0 auto;border-radius:999px;font-size:12.5px;padding:6px 11px}
+  .timeline button b{color:var(--accent)}
+  .bmitem{display:flex;gap:8px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+  .bmitem .meta{color:var(--muted);font-size:11.5px}
+  .bmitem .snip{flex:1;font-size:13.5px;word-break:break-word}
+  .statcard{max-width:820px;margin:0 auto}
+  .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}
+  .statbox{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .statbox .v{font-size:20px;font-weight:800}
+  .statbox .k{color:var(--muted);font-size:12px;margin-top:2px}
+  .statcard table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+  .statcard th,.statcard td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start}
+  .statcard h3{margin:16px 0 6px;font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips span{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px}
+  .heat{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px;font-size:10px;color:var(--muted);align-items:center}
+  .heat .cell{aspect-ratio:1;border-radius:2px;background:var(--panel2);min-height:9px}
+  .heat .hl{text-align:center}
+  .msg .bmstar{color:var(--hl);font-size:12px;margin-inline-start:6px}
+  .nav button{border-radius:999px;padding:8px 16px}
+  #printArea{display:none}
+  @media print{
+    header,#results,#panel,#main,.nav,#lightbox,#toast,#msgmenu,#drop{display:none!important}
+    body{background:#fff;color:#000;height:auto;display:block}
+    #printArea{display:block;padding:8px;font-size:13px}
+    #printArea .pm{border-bottom:1px solid #ddd;padding:6px 2px;break-inside:avoid}
+    #printArea .pmeta{color:#555;font-size:11.5px}
+    #printArea .pt{white-space:pre-wrap;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <span class="title">💬 Chat Archive Viewer</span>
+    <button id="backBtn" style="display:none">← Chats</button>
+    <button id="openBtn" style="display:none">Open export…</button>
+    <input id="file" type="file" accept=".zip,.txt,.json,.html,.htm" hidden>
+    <input id="bmFile" type="file" accept=".json,application/json" hidden>
+  </div>
+  <div class="hrow" id="searchRow" style="display:none">
+    <input id="q" type="search" placeholder="Search messages… (Persian & Arabic supported)">
+    <button id="searchBtn">Search</button>
+  </div>
+  <div id="toolbar">
+    <button id="dateBtn" title="Jump to a month">📅 Date</button>
+    <button id="filterBtn" title="Filter messages">🔎 Filter</button>
+    <button id="bmBtn" title="Bookmarks">🔖 Bookmarks</button>
+    <button id="exportBtn" title="Export chat">⬇ Export</button>
+    <button id="statsBtn" title="Chat statistics">📊 Stats</button>
+    <button id="hideBtn" title="Replace names with Person A/B for screenshots">🙈 Hide names</button>
+    <label id="meWrap" style="display:none;font-size:13px">I am
+      <select id="meSel"></select>
+    </label>
+    <button id="dmyBtn" style="display:none" title="Swap day/month order and re-read">Dates: D/M</button>
+  </div>
+  <span class="sub" id="stats">Everything runs locally in your browser. Your chat never leaves this device.</span>
+</header>
+<div id="results"></div>
+<div id="panel"></div>
+
+<div id="drop">
+  <div class="dropbox">
+    <h1>Read your exported chats — privately</h1>
+    <p>Open a <b>WhatsApp</b> or <b>Telegram</b> chat export — a <b>.zip</b> with media, the WhatsApp <b>.txt</b>, or a Telegram export (<b>result.json</b> or <b>messages.html</b>).<br>
+    The file is read <b>inside this page only</b> — nothing is uploaded, ever. It works offline.</p>
+    <p><button class="big" id="openBtn2">Choose export file</button></p>
+    <p class="privacy">WhatsApp → open a chat → ⋮ → More → Export chat → With media.<br>
+    Telegram (Desktop) → open a chat → ⋮ → Export chat history → Machine-readable JSON.</p>
+  </div>
+</div>
+
+<div id="main"><div class="wrap" id="wrap"></div></div>
+
+<div class="nav" id="nav">
+  <button id="prevBtn">▲ Earlier</button>
+  <span class="pos" id="pos"></span>
+  <button id="nextBtn">Later ▼</button>
+</div>
+
+<div id="lightbox" style="display:none">
+  <button id="lbClose" title="Close">✕</button>
+  <div id="lbBody"></div>
+</div>
+
+<div id="toast" style="display:none"></div>
+<div id="printArea"></div>
+
+<div id="msgmenu" style="display:none">
+  <button id="mmCopy">📋 Copy</button>
+  <button id="mmBookmark">🔖 Bookmark</button>
+</div>
+
+<script>/*__FFLATE__*/</script>
+<script>/*__PARSER__*/</script>
+<script>
+(function(){
+'use strict';
+var CHUNK = 400;
+var state = {
+  zipData:null, entryByBase:{}, chatName:'', parsed:null, norm:[],
+  start:0, urls:[], me:null, rawText:undefined, rawMedia:null,
+  view:null, filter:null, bookmarks:[], hideNames:false, anon:null, panelKind:null
+};
+function displayName(name){
+  if(!name) return name;
+  return (state.hideNames && state.anon) ? state.anon(name) : name;
+}
+function viewIndices(){
+  if(state.view) return state.view;
+  if(!state.allIdx || state.allIdxFor!==state.parsed){
+    state.allIdx = state.parsed ? state.parsed.messages.map(function(_,i){return i;}) : [];
+    state.allIdxFor = state.parsed;
+  }
+  return state.allIdx;
+}
+var $ = function(id){ return document.getElementById(id); };
+var main=$('main'), wrap=$('wrap');
+
+function baseName(p){ var i=p.lastIndexOf('/'); return i>=0? p.slice(i+1):p; }
+function extOf(n){ var i=n.lastIndexOf('.'); return i>=0? n.slice(i+1).toLowerCase():'txt'; }
+var MIME={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',
+  mp4:'video/mp4',mov:'video/quicktime','3gp':'video/3gpp',opus:'audio/ogg',mp3:'audio/mpeg',
+  m4a:'audio/mp4',aac:'audio/aac',ogg:'audio/ogg',pdf:'application/pdf'};
+
+function unzipSome(data, want){
+  // want: function(name)->bool. Returns Promise<{name:Uint8Array}>
+  if (typeof Worker === 'undefined' && fflate.unzipSync){
+    try{
+      return Promise.resolve(fflate.unzipSync(data, { filter: function(f){
+        if (f.originalSize > 2e9) return false;
+        return want(f.name);
+      }}));
+    }catch(e){ return Promise.reject(e); }
+  }
+  return new Promise(function(res, rej){
+    var out={};
+    fflate.unzip(data, { filter: function(f){
+      // Guard: never inflate absurd declared sizes (zip-bomb hygiene).
+      if (f.originalSize > 2e9) return false;
+      return want(f.name);
+    }}, function(err, unzipped){
+      if (err) { rej(err); return; }
+      res(unzipped || {});
+    });
+  });
+}
+
+async function loadZipBuffer(buf, zipName, depth){
+  var names = [];
+  var txts = await unzipSome(buf, function(name){
+    names.push(name);
+    return /\.txt$/i.test(name) || /(^|\/)result\.json$/i.test(name) || /(^|\/)messages\d*\.html$/i.test(name);
+  });
+  var tgKey = Object.keys(txts).filter(function(k){ return /(^|\/)result\.json$/i.test(k); })[0];
+  var htmlKeys = Object.keys(txts).filter(function(k){ return /(^|\/)messages\d*\.html$/i.test(k); });
+  var keys = Object.keys(txts).filter(function(k){ return /\.txt$/i.test(k); });
+  if (!tgKey && !htmlKeys.length && !keys.length){
+    // Nested ZIP (one level): an outer zip holding the real export zip inside.
+    if (depth < 1){
+      var innerZips = names.filter(function(n){ return /\.zip$/i.test(n); });
+      for (var iz = 0; iz < innerZips.length; iz++){
+        var inner = await unzipSome(buf, function(name){ return name === innerZips[iz]; });
+        var innerBuf = inner[innerZips[iz]];
+        if (innerBuf && await loadZipBuffer(innerBuf, baseName(innerZips[iz]), depth + 1)) return true;
+      }
+    }
+    return false;
+  }
+  state.zipData = buf;
+  state.entryByBase = {};
+  names.forEach(function(n){ state.entryByBase[baseName(n)] = n; });
+  var mediaFiles = Object.keys(state.entryByBase);
+  if (tgKey){
+    var prefix = tgKey.slice(0, tgKey.lastIndexOf('/') + 1);
+    names.forEach(function(n){ if (prefix && n.indexOf(prefix) === 0) state.entryByBase[n.slice(prefix.length)] = n; });
+    var tgRoot = JSON.parse(new TextDecoder('utf-8').decode(txts[tgKey]));
+    state.chatName = '';
+    parseTelegramAndRender(tgRoot);
+    return true;
+  }
+  if (htmlKeys.length){
+    var byDir = {};
+    htmlKeys.forEach(function(k){ var d = k.slice(0, k.lastIndexOf('/') + 1); (byDir[d] = byDir[d] || []).push(k); });
+    var dir = Object.keys(byDir).sort(function(a,b){ return byDir[b].length - byDir[a].length; })[0];
+    var numOf = function(k){ var m = /messages(\d*)\.html$/i.exec(k); return m && m[1] ? parseInt(m[1], 10) : 1; };
+    var hFiles = byDir[dir].sort(function(a,b){ return numOf(a) - numOf(b); });
+    names.forEach(function(n){ if (dir && n.indexOf(dir) === 0) state.entryByBase[n.slice(dir.length)] = n; });
+    var hTexts = hFiles.map(function(k){ return new TextDecoder('utf-8').decode(txts[k]); });
+    state.chatName = zipName.replace(/\.zip$/i, '');
+    state.tgOwner = null; state.tgChats = null; state.rawText = undefined; state.rawMedia = null;
+    renderParsed(ChatParser.parseTelegramHtml(hTexts), state.chatName);
+    $('dmyBtn').style.display = 'none';
+    return true;
+  }
+  keys.sort(function(a,b){
+    var score = function(k){ return /_chat\.txt$/i.test(k)?0 : (/chat/i.test(k)?1:2); };
+    return score(a)-score(b) || txts[b].length - txts[a].length;
+  });
+  var text = new TextDecoder('utf-8').decode(txts[keys[0]]);
+  state.chatName = chatTitle(zipName, keys[0]);
+  state.rawText = text; state.rawMedia = mediaFiles;
+  parseAndRender(text, mediaFiles, null);
+  return true;
+}
+
+async function loadFile(file){
+  setStats('Reading ' + file.name + ' …');
+  try{
+    if (/\.zip$/i.test(file.name)){
+      var buf = new Uint8Array(await file.arrayBuffer());
+      var ok = await loadZipBuffer(buf, file.name, 0);
+      if (!ok) throw new Error('No .txt chat file found inside the zip.');
+    } else {
+      state.zipData = null; state.entryByBase = {};
+      var text2 = await file.text();
+      if (/\.html?$/i.test(file.name)){
+        state.chatName = file.name.replace(/\.html?$/i, '');
+        state.tgOwner = null; state.tgChats = null; state.rawText = undefined; state.rawMedia = null;
+        renderParsed(ChatParser.parseTelegramHtml([text2]), state.chatName);
+        $('dmyBtn').style.display = 'none';
+        return;
+      }
+      if (/\.json$/i.test(file.name)){
+        parseTelegramAndRender(JSON.parse(text2));
+        return;
+      }
+      state.chatName = file.name.replace(/\.txt$/i,'');
+      state.rawText = text2; state.rawMedia = null;
+      parseAndRender(text2, null, null);
+    }
+  }catch(e){
+    setStats('Could not read that file: ' + e.message);
+  }
+}
+
+function chatTitle(zipName, innerName){
+  var m = /WhatsApp Chat with (.+)\.txt$/i.exec(baseName(innerName));
+  if (m) return m[1];
+  return zipName.replace(/\.zip$/i,'');
+}
+
+function parseAndRender(text, mediaFiles, dayFirstOverride){
+  var parsed = ChatParser.parseWhatsApp(text, {
+    mediaFiles: mediaFiles,
+    dayFirst: (dayFirstOverride === undefined ? null : dayFirstOverride)
+  });
+  state.tgOwner = null;
+  state.tgChats = null;
+  renderParsed(parsed, state.chatName);
+}
+
+function parseTelegramAndRender(root){
+  var tg = ChatParser.parseTelegramRoot(root);
+  state.tgOwner = tg.ownerName || null;
+  state.tgChats = tg.chats;
+  state.rawText = undefined; state.rawMedia = null;
+  if (!tg.chats.length){ setStats('No chats found in that Telegram export.'); return; }
+  if (tg.chats.length === 1){
+    renderParsed(tg.chats[0].parsed, tg.chats[0].name);
+    $('dmyBtn').style.display = 'none';
+    return;
+  }
+  showChatPicker(tg.chats);
+}
+
+function showChatPicker(chats){
+  revokeChunkUrls();
+  closeLightbox();
+  $('drop').style.display = 'none'; main.style.display = 'block'; $('nav').style.display = 'none';
+  $('openBtn').style.display = '';
+  $('meWrap').style.display = 'none'; $('searchRow').style.display = 'none'; $('toolbar').style.display = 'none'; closePanel();
+  $('dmyBtn').style.display = 'none'; $('results').style.display = 'none';
+  $('backBtn').style.display = 'none';
+  setStats('Telegram export — ' + chats.length + ' chats. Pick one:');
+  wrap.innerHTML = '';
+  chats.forEach(function(c){
+    var b = document.createElement('button'); b.className = 'chatpick';
+    b.textContent = c.name + '  ·  ' + c.parsed.messages.length.toLocaleString() + ' messages';
+    b.addEventListener('click', function(){
+      $('nav').style.display = 'flex';
+      renderParsed(c.parsed, c.name);
+      $('dmyBtn').style.display = 'none';
+    });
+    wrap.appendChild(b);
+  });
+}
+
+function renderParsed(parsed, title){
+  state.parsed = parsed;
+  state.chatName = title;
+  state.view = null; state.filter = null; state.allIdx = null;
+  state.hideNames = false; $('hideBtn').classList.remove('active');
+  state.anon = ChatParser.anonymizer(parsed.participants);
+  loadBookmarks();
+  closePanel();
+  updateFilterBtn();
+  state.norm = parsed.messages.map(function(m){ return ChatParser.normalizeForSearch(m.text||''); });
+  state.start = 0;
+  $('openBtn').style.display = '';
+  $('backBtn').style.display = (state.tgChats && state.tgChats.length > 1) ? '' : 'none';
+  // "I am" selector
+  var sel = $('meSel'); sel.innerHTML='';
+  var none = document.createElement('option'); none.value=''; none.textContent='— nobody —'; sel.appendChild(none);
+  parsed.participants.forEach(function(p){
+    var o=document.createElement('option'); o.value=p; o.textContent=p; sel.appendChild(o);
+  });
+  if (parsed.participants.length===2 && state.chatName){
+    var other = parsed.participants.filter(function(p){ return p!==state.chatName; });
+    state.me = parsed.participants.indexOf(state.chatName)>=0 && other.length ? other[0] : null;
+    if (state.me) sel.value = state.me;
+  }
+  if (parsed.participants.length===1){
+    state.me = parsed.participants[0]; sel.value = state.me;
+  }
+  if (state.tgOwner){
+    state.me = state.tgOwner; sel.value = state.me;
+  }
+  $('meWrap').style.display = parsed.participants.length? '' : 'none';
+  $('searchRow').style.display='flex'; $('toolbar').style.display='flex';
+  $('dmyBtn').style.display=''; $('dmyBtn').textContent = 'Dates: ' + (parsed.dayFirst? 'D/M':'M/D');
+  $('drop').style.display='none'; main.style.display='block'; $('nav').style.display='flex';
+  $('results').style.display='none';
+  updateStatsLine();
+  renderChunk(0, true);
+}
+
+function setStats(t){ $('stats').textContent=t; }
+function updateStatsLine(){
+  var parsed = state.parsed; if(!parsed) return;
+  var cnt={}; parsed.messages.forEach(function(m){ if(m.sender) cnt[m.sender]=(cnt[m.sender]||0)+1; });
+  var parts = parsed.participants.map(function(p){ return displayName(p)+' ('+(cnt[p]||0)+')'; }).join(' · ');
+  var range = parsed.dateRange? ' · '+fmtDay(parsed.dateRange.from)+' → '+fmtDay(parsed.dateRange.to):'';
+  var title = state.hideNames ? 'Chat' : state.chatName;
+  setStats('⁦' + title + '⁩' + ' — ' + parsed.messages.length.toLocaleString() + ' messages' + range + (parts? ' · '+parts:''));
+}
+
+var COLORS=['#ff7a59','#ffb020','#4cc38a','#4dabf7','#b197fc','#f783ac','#63e6be','#ffa8a8'];
+function colorFor(name){
+  var h=0; for (var i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))>>>0;
+  return COLORS[h%COLORS.length];
+}
+var URL_RE = /((?:https?:\/\/|www\.|t\.me\/|telegram\.me\/)[^\s<>"'،؛]+)/g;
+function linkifyInto(el, text){
+  var last = 0, m;
+  URL_RE.lastIndex = 0;
+  while ((m = URL_RE.exec(text))){
+    var raw = m[1], trail = '';
+    var tm = /[.,;:!?)\]]+$/.exec(raw);
+    if (tm){ trail = tm[0]; raw = raw.slice(0, raw.length - trail.length); }
+    if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+    var a = document.createElement('a');
+    a.href = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
+    a.textContent = raw;
+    a.target = '_blank'; a.rel = 'noopener noreferrer';
+    el.appendChild(a);
+    if (trail) el.appendChild(document.createTextNode(trail));
+    last = m.index + m[1].length;
+  }
+  if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+  if (!el.childNodes.length) el.textContent = text;
+}
+
+function fmtTime(d){ if(!d) return ''; var p=function(n){return (n<10?'0':'')+n;}; return p(d.getHours())+':'+p(d.getMinutes()); }
+function fmtDay(d){ if(!d) return ''; return d.toLocaleDateString(undefined,{weekday:'short', year:'numeric', month:'short', day:'numeric'}); }
+function sameDay(a,b){ return a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate(); }
+
+function revokeChunkUrls(){ state.urls.forEach(function(u){ URL.revokeObjectURL(u); }); state.urls=[]; }
+
+async function mediaURL(file){
+  if (!state.zipData) return null;
+  var entry = state.entryByBase[file];
+  if (!entry) return null;
+  var out = await unzipSome(state.zipData, function(name){ return name===entry; });
+  var data = out[entry];
+  if (!data) return null;
+  var blob = new Blob([data], {type: MIME[extOf(file)]||'application/octet-stream'});
+  var url = URL.createObjectURL(blob);
+  state.urls.push(url);
+  return url;
+}
+
+function renderChunk(start, scrollTop){
+  var P = state.parsed; if(!P) return;
+  var view = viewIndices();
+  state.start = Math.max(0, Math.min(start, Math.max(0, view.length-1)));
+  revokeChunkUrls();
+  closeLightbox();
+  closeMsgMenu();
+  wrap.innerHTML='';
+  var endPos = Math.min(view.length, state.start+CHUNK);
+  var sliceIdx = view.slice(state.start, endPos);
+  var sliceMsgs = sliceIdx.map(function(i){ return P.messages[i]; });
+  var units = ChatParser.groupMediaRuns(sliceMsgs);
+  var prev = state.start>0? P.messages[view[state.start-1]] : null;
+  var frag = document.createDocumentFragment();
+  units.forEach(function(u){
+    var first = sliceMsgs[u.idxs[0]];
+    var last = sliceMsgs[u.idxs[u.idxs.length-1]];
+    if (u.type==='single' && !first.system && first.kind==='text' && !(first.text||'').trim()) { prev = first; return; }
+    if (!prev || !sameDay(prev.ts, first.ts)){
+      var d=document.createElement('div'); d.className='day'; d.textContent=fmtDay(first.ts); frag.appendChild(d);
+    }
+    prev = last;
+    if (u.type==='album') frag.appendChild(albumBubble(u.idxs.map(function(k){ return sliceIdx[k]; })));
+    else frag.appendChild(bubble(first, sliceIdx[u.idxs[0]]));
+  });
+  wrap.appendChild(frag);
+  var label = state.view ? 'Filtered ' : 'Messages ';
+  $('pos').textContent = view.length? (label+(state.start+1)+'–'+endPos+' of '+view.length.toLocaleString()) : 'No messages match';
+  $('prevBtn').disabled = state.start===0;
+  $('nextBtn').disabled = endPos>=view.length;
+  if (scrollTop) main.scrollTop = 0;
+  hydrateMedia();
+}
+
+function bubble(m, idx){
+  var el;
+  if (m.system){
+    el=document.createElement('div'); el.className='sys'; el.id='m'+idx;
+    el.textContent = m.text; return el;
+  }
+  el=document.createElement('div');
+  el.className='msg ' + (state.me && m.sender===state.me ? 'right':'left');
+  el.id='m'+idx;
+  if (m.sender && (state.parsed.participants.length>2 || state.hideNames)){
+    var w=document.createElement('div'); w.className='who'; w.style.color=colorFor(m.sender);
+    w.textContent=displayName(m.sender); el.appendChild(w);
+  }
+  var body=document.createElement('span');
+  if (m.kind==='media' && m.file){
+    var holder=document.createElement('div'); holder.className='media'; holder.setAttribute('data-file', m.file);
+    holder.textContent='…'; el.appendChild(holder);
+    if (m.caption){ var c=document.createElement('div'); linkifyInto(c, m.caption); el.appendChild(c); }
+  } else if (m.kind==='omitted'){
+    body.className='omitted'; body.textContent='🚫 media not included in this export'; el.appendChild(body);
+  } else {
+    linkifyInto(body, m.text); el.appendChild(body);
+  }
+  var t=document.createElement('span'); t.className='time'; t.textContent=fmtTime(m.ts);
+  if (state.bookmarks.indexOf(idx)>=0){ var star=document.createElement('span'); star.className='bmstar'; star.textContent='🔖'; t.appendChild(star); }
+  el.appendChild(t);
+  return el;
+}
+
+function albumBubble(idxs){
+  var P = state.parsed;
+  var first = P.messages[idxs[0]], last = P.messages[idxs[idxs.length-1]];
+  var el=document.createElement('div');
+  el.className='msg ' + (state.me && first.sender===state.me ? 'right':'left');
+  el.id='m'+idxs[0];
+  el.setAttribute('data-idxs', idxs.join(','));
+  if (first.sender && (P.participants.length>2 || state.hideNames)){
+    var w=document.createElement('div'); w.className='who'; w.style.color=colorFor(first.sender);
+    w.textContent=displayName(first.sender); el.appendChild(w);
+  }
+  var grid=document.createElement('div');
+  grid.className='album' + (idxs.length===2 ? ' n2' : '') + (idxs.length===3 ? ' n3' : '');
+  idxs.forEach(function(ix){
+    var holder=document.createElement('div'); holder.className='media';
+    holder.setAttribute('data-file', P.messages[ix].file);
+    holder.textContent='…'; grid.appendChild(holder);
+  });
+  el.appendChild(grid);
+  idxs.forEach(function(ix){
+    var m=P.messages[ix];
+    if (m.caption){ var c=document.createElement('div'); linkifyInto(c, m.caption); el.appendChild(c); }
+  });
+  var t=document.createElement('span'); t.className='time'; t.textContent=fmtTime(last.ts);
+  if (idxs.some(function(ix){ return state.bookmarks.indexOf(ix)>=0; })){ var star=document.createElement('span'); star.className='bmstar'; star.textContent='🔖'; t.appendChild(star); }
+  el.appendChild(t);
+  return el;
+}
+
+async function hydrateMedia(){
+  var holders = wrap.querySelectorAll('.media');
+  for (var i=0;i<holders.length;i++){
+    var holder=holders[i];
+    const file=holder.getAttribute('data-file'), ext=extOf(file);
+    const url = await mediaURL(file);
+    if (!url){ holder.innerHTML=''; var miss=document.createElement('span'); miss.className='omitted'; miss.textContent='📎 '+file+' (not in zip)'; holder.appendChild(miss); continue; }
+    holder.innerHTML='';
+    if (MIME[ext] && MIME[ext].indexOf('image/')===0){
+      var img=document.createElement('img'); img.src=url; img.loading='lazy'; img.alt=file;
+      img.addEventListener('click', function(){ if (state.suppressClickUntil && Date.now() < state.suppressClickUntil) return; openLightbox('image', file); });
+      holder.appendChild(img);
+    } else if (MIME[ext] && MIME[ext].indexOf('video/')===0){
+      var v=document.createElement('video'); v.src=url; v.controls=true; v.preload='metadata'; holder.appendChild(v);
+      var fs=document.createElement('button'); fs.className='fsbtn'; fs.textContent='⛶'; fs.title='Fullscreen';
+      fs.addEventListener('click', function(ev){ ev.stopPropagation(); if (state.suppressClickUntil && Date.now() < state.suppressClickUntil) return; openLightbox('video', file); });
+      holder.appendChild(fs);
+    } else if (MIME[ext] && MIME[ext].indexOf('audio/')===0){
+      var a=document.createElement('audio'); a.src=url; a.controls=true; a.preload='none'; holder.appendChild(a);
+    } else {
+      var chip=document.createElement('a'); chip.className='filechip'; chip.href=url; chip.download=file;
+      chip.textContent='📎 '+file; holder.appendChild(chip);
+    }
+  }
+}
+
+async function openLightbox(kind, file){
+  var url = await mediaURL(file);
+  if (!url) return;
+  state.lbUrl = url;
+  var body=$('lbBody'); body.innerHTML='';
+  var el;
+  if (kind==='video'){
+    el=document.createElement('video'); el.src=url; el.controls=true; el.autoplay=true; el.playsInline=true;
+  } else {
+    el=document.createElement('img'); el.src=url;
+    el.addEventListener('click', function(ev){ ev.stopPropagation(); el.classList.toggle('zoomed'); });
+  }
+  body.appendChild(el);
+  $('lightbox').style.display='flex';
+}
+function closeLightbox(){
+  $('lightbox').style.display='none';
+  $('lbBody').innerHTML='';
+  if (state.lbUrl){ URL.revokeObjectURL(state.lbUrl); state.lbUrl=null; }
+}
+
+function jumpTo(idx){
+  var view = viewIndices();
+  var pos = view.indexOf(idx);
+  if (pos < 0){
+    // Target is filtered out: clear the filter so the jump lands.
+    state.view = null; state.filter = null; updateFilterBtn();
+    view = viewIndices(); pos = view.indexOf(idx);
+    if (pos < 0) pos = Math.min(idx, Math.max(0, view.length-1));
+  }
+  var start = Math.floor(pos/CHUNK)*CHUNK;
+  renderChunk(start, false);
+  requestAnimationFrame(function(){
+    var el=$('m'+idx);
+    if (!el){
+      var albums = wrap.querySelectorAll('[data-idxs]');
+      for (var i=0;i<albums.length;i++){
+        if (albums[i].getAttribute('data-idxs').split(',').indexOf(String(idx))>=0){ el=albums[i]; break; }
+      }
+    }
+    if (el){ el.scrollIntoView({block:'center'}); el.classList.add('flash');
+      setTimeout(function(){ el.classList.remove('flash'); }, 2600); }
+  });
+}
+
+function doSearch(){
+  var q=$('q').value.trim(); var box=$('results');
+  if (!q || !state.parsed){ box.style.display='none'; return; }
+  var needle = ChatParser.normalizeForSearch(q);
+  var hits=[];
+  var scope = viewIndices();
+  for (var vi=0;vi<scope.length;vi++){ var i=scope[vi]; if (state.norm[i].indexOf(needle)>=0) hits.push(i); }
+  box.innerHTML='';
+  var head=document.createElement('div'); head.className='hit';
+  head.style.display='flex'; head.style.alignItems='center'; head.style.gap='10px';
+  var headTxt=document.createElement('span'); headTxt.className='meta'; headTxt.style.flex='1';
+  headTxt.textContent = hits.length + ' result(s) for "' + q + '" — tap one to jump';
+  var closeBtn=document.createElement('button'); closeBtn.textContent='✕ Close results';
+  closeBtn.addEventListener('click', function(){ box.style.display='none'; box.innerHTML=''; });
+  head.appendChild(headTxt); head.appendChild(closeBtn);
+  box.appendChild(head);
+  hits.slice(0,200).forEach(function(i){
+    var m=state.parsed.messages[i];
+    var div=document.createElement('div'); div.className='hit';
+    var meta=document.createElement('div'); meta.className='meta';
+    meta.textContent=(m.ts? fmtDay(m.ts)+' '+fmtTime(m.ts):'')+(m.sender? ' · '+displayName(m.sender):'');
+    var txt=document.createElement('div');
+    txt.textContent=(m.text||'').replace(/\s+/g,' ').slice(0,140);
+    div.appendChild(meta); div.appendChild(txt);
+    div.addEventListener('click', function(){ box.style.display='none'; jumpTo(i); });
+    box.appendChild(div);
+  });
+  box.style.display='block';
+}
+
+// ---------- Panels: date jump, filters, bookmarks, export, stats ----------
+function closePanel(){ var p=$('panel'); p.style.display='none'; p.innerHTML=''; state.panelKind=null;
+  ['dateBtn','filterBtn','bmBtn','exportBtn','statsBtn'].forEach(function(id){ var b=$(id); if(b) b.classList.remove('active'); }); }
+function openPanel(kind, title){
+  if (state.panelKind===kind){ closePanel(); return null; }
+  closePanel(); state.panelKind=kind;
+  var btn={date:'dateBtn',filter:'filterBtn',bookmarks:'bmBtn',export:'exportBtn',stats:'statsBtn'}[kind];
+  if(btn) $(btn).classList.add('active');
+  var p=$('panel'); p.innerHTML='';
+  var head=document.createElement('div'); head.className='phead';
+  var b=document.createElement('b'); b.textContent=title;
+  var x=document.createElement('button'); x.textContent='✕ Close';
+  x.addEventListener('click', closePanel);
+  head.appendChild(b); head.appendChild(x); p.appendChild(head);
+  p.style.display='block';
+  return p;
+}
+function el(tag, cls, text){ var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e; }
+function rowOf(){ var r=el('div','row'); for(var i=0;i<arguments.length;i++) r.appendChild(arguments[i]); return r; }
+var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function showDatePanel(){
+  var p=openPanel('date','📅 Jump to date'); if(!p) return;
+  var mi=ChatParser.monthIndex(state.parsed.messages);
+  if(!mi.length){ p.appendChild(el('p',null,'No dated messages in this chat.')); return; }
+  var tl=el('div','timeline');
+  mi.forEach(function(m){
+    var btn=document.createElement('button');
+    btn.innerHTML='';
+    btn.appendChild(document.createTextNode(MONTHS[m.month]+' '+m.year+' · '));
+    var bb=el('b',null,m.count.toLocaleString()); btn.appendChild(bb);
+    btn.addEventListener('click', function(){ closePanel(); jumpTo(m.firstIdx); });
+    tl.appendChild(btn);
+  });
+  p.appendChild(tl);
+  var inp=document.createElement('input'); inp.type='month';
+  inp.min=mi[0].key; inp.max=mi[mi.length-1].key; inp.value=mi[0].key;
+  var go=el('button',null,'Go');
+  go.addEventListener('click', function(){
+    var parts=(inp.value||'').split('-'); if(parts.length<2) return;
+    var idx=ChatParser.firstIndexOfMonth(state.parsed.messages, +parts[0], +parts[1]-1);
+    closePanel(); jumpTo(idx);
+  });
+  var first=el('button',null,'⏮ First'); first.addEventListener('click',function(){ closePanel(); jumpTo(viewIndices()[0]||0); });
+  var last=el('button',null,'Last ⏭'); last.addEventListener('click',function(){ closePanel(); var v=viewIndices(); jumpTo(v[v.length-1]||0); });
+  p.appendChild(rowOf(el('label',null,'Month'), inp, go, first, last));
+  p.appendChild(el('p','privacy','Tap a month to jump to its first message.'));
+}
+
+function updateFilterBtn(){
+  var b=$('filterBtn'); if(!b) return;
+  if(state.view){ b.textContent='🔎 Filter ('+state.view.length.toLocaleString()+')'; b.classList.add('active'); }
+  else { b.textContent='🔎 Filter'; if(state.panelKind!=='filter') b.classList.remove('active'); }
+}
+function showFilterPanel(){
+  var p=openPanel('filter','🔎 Filter messages'); if(!p) return;
+  var f=state.filter||{};
+  var senderSel=document.createElement('select');
+  var o0=el('option',null,'Everyone'); o0.value=''; senderSel.appendChild(o0);
+  state.parsed.participants.forEach(function(name){ var o=el('option',null,displayName(name)); o.value=name; senderSel.appendChild(o); });
+  senderSel.value=f.sender||'';
+  var typeSel=document.createElement('select');
+  [['all','All types'],['text','Text'],['photo','Photos'],['video','Videos'],['voice','Voice'],['link','Links'],['file','Files'],['media','Any media']].forEach(function(pair){
+    var o=el('option',null,pair[1]); o.value=pair[0]; typeSel.appendChild(o);
+  });
+  typeSel.value=f.type||'all';
+  var fromIn=document.createElement('input'); fromIn.type='date'; if(f.from) fromIn.value=f.from;
+  var toIn=document.createElement('input'); toIn.type='date'; if(f.to) toIn.value=f.to;
+  var apply=el('button',null,'Apply filter');
+  apply.addEventListener('click', function(){
+    var nf={sender:senderSel.value||null,type:typeSel.value,from:fromIn.value||null,to:toIn.value||null,toInclusiveDay:true};
+    var idx=ChatParser.filterIndices(state.parsed.messages, nf);
+    state.filter=nf; state.view=idx;
+    closePanel(); updateFilterBtn(); renderChunk(0,true);
+    showToast(idx.length.toLocaleString()+' messages match');
+  });
+  var clear=el('button',null,'Clear');
+  clear.addEventListener('click', function(){
+    state.filter=null; state.view=null; closePanel(); updateFilterBtn(); renderChunk(0,true);
+  });
+  p.appendChild(rowOf(el('label',null,'Sender'),senderSel,el('label',null,'Type'),typeSel));
+  p.appendChild(rowOf(el('label',null,'From'),fromIn,el('label',null,'To'),toIn));
+  p.appendChild(rowOf(apply,clear));
+  p.appendChild(el('p','privacy','Search runs inside the filtered set. Jumping to a message outside the filter clears it.'));
+}
+
+// ---------- Bookmarks ----------
+function bmKey(){
+  var P=state.parsed; if(!P) return null;
+  var first=P.messages.find(function(m){return m.ts;});
+  return 'cav-bm-'+state.chatName+'|'+P.messages.length+'|'+(first?first.ts.toISOString():'');
+}
+function loadBookmarks(){
+  state.bookmarks=[];
+  try{
+    var raw=localStorage.getItem(bmKey());
+    if(raw){ var list=JSON.parse(raw); state.bookmarks=ChatParser.resolveBookmarks(state.parsed.messages, list.bookmarks||list); }
+  }catch(e){}
+  updateBmBtn();
+}
+function saveBookmarks(){
+  try{
+    var list=state.bookmarks.map(function(i){ return ChatParser.bookmarkOf(state.parsed.messages,i); });
+    localStorage.setItem(bmKey(), JSON.stringify({chat:state.chatName,bookmarks:list}));
+  }catch(e){}
+  updateBmBtn();
+}
+function updateBmBtn(){ var b=$('bmBtn'); if(b) b.textContent='🔖 Bookmarks'+(state.bookmarks.length?' ('+state.bookmarks.length+')':''); }
+function toggleBookmark(idx){
+  var at=state.bookmarks.indexOf(idx);
+  if(at>=0){ state.bookmarks.splice(at,1); showToast('Bookmark removed'); }
+  else { state.bookmarks.push(idx); state.bookmarks.sort(function(a,b){return a-b;}); showToast('Bookmarked 🔖'); }
+  saveBookmarks(); renderChunk(state.start,false);
+}
+function downloadBlob(content, filename, type){
+  var blob=new Blob([content],{type:type||'text/plain;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a'); a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },4000);
+}
+function safeName(n){ return String(n||'chat').replace(/[\\/:*?"<>|]+/g,'_').slice(0,60)||'chat'; }
+function showBookmarksPanel(){
+  var p=openPanel('bookmarks','🔖 Bookmarks'); if(!p) return;
+  if(!state.bookmarks.length){
+    p.appendChild(el('p',null,'No bookmarks yet. Tap a message and choose Bookmark.'));
+  }
+  state.bookmarks.forEach(function(idx){
+    var m=state.parsed.messages[idx]; if(!m) return;
+    var item=el('div','bmitem');
+    var mainCol=el('div','snip');
+    var meta=el('div','meta',(m.ts?fmtDay(m.ts)+' '+fmtTime(m.ts):'')+(m.sender?' · '+displayName(m.sender):''));
+    var snip=el('div',null,String(m.text||m.caption||m.file||'').replace(/\s+/g,' ').slice(0,160));
+    mainCol.appendChild(meta); mainCol.appendChild(snip);
+    var del=el('button',null,'✕'); del.title='Remove bookmark';
+    del.addEventListener('click', function(ev){ ev.stopPropagation(); toggleBookmark(idx); showBookmarksPanelForce(); });
+    item.appendChild(mainCol); item.appendChild(del);
+    item.addEventListener('click', function(){ closePanel(); jumpTo(idx); });
+    p.appendChild(item);
+  });
+  var exp=el('button',null,'⬇ Export bookmarks (JSON)');
+  exp.addEventListener('click', function(){
+    var list=state.bookmarks.map(function(i){ return ChatParser.bookmarkOf(state.parsed.messages,i); });
+    downloadBlob(JSON.stringify({chat:state.chatName,exported:new Date().toISOString(),bookmarks:list},null,2),
+      safeName(state.chatName)+'-bookmarks.json','application/json');
+  });
+  var imp=el('button',null,'⬆ Import bookmarks (JSON)');
+  imp.addEventListener('click', function(){ $('bmFile').value=''; $('bmFile').click(); });
+  p.appendChild(rowOf(exp,imp));
+  p.appendChild(el('p','privacy','Bookmarks are kept in this browser when possible; export the JSON to move or back them up.'));
+}
+function showBookmarksPanelForce(){ state.panelKind=null; showBookmarksPanel(); }
+
+// ---------- Export ----------
+function exportIndices(scope, fromVal, toVal){
+  if(scope==='view') return viewIndices().slice();
+  if(scope==='range') return ChatParser.filterIndices(state.parsed.messages,{from:fromVal||null,to:toVal||null,toInclusiveDay:true});
+  return state.parsed.messages.map(function(_,i){return i;});
+}
+function showExportPanel(){
+  var p=openPanel('export','⬇ Export chat'); if(!p) return;
+  var scopeSel=document.createElement('select');
+  [['all','Whole chat'],['view',state.view?'Current filter ('+state.view.length.toLocaleString()+' messages)':'Current view (whole chat)'],['range','Date range']].forEach(function(pair){
+    var o=el('option',null,pair[1]); o.value=pair[0]; scopeSel.appendChild(o);
+  });
+  if(state.view) scopeSel.value='view';
+  var fromIn=document.createElement('input'); fromIn.type='date';
+  var toIn=document.createElement('input'); toIn.type='date';
+  var nameFn=function(n){ return displayName(n); };
+  var title=state.hideNames?'Chat':state.chatName;
+  function mk(label, fn){
+    var b=el('button',null,label);
+    b.addEventListener('click', function(){
+      var idx=exportIndices(scopeSel.value, fromIn.value, toIn.value);
+      if(!idx.length){ showToast('Nothing to export'); return; }
+      fn(idx);
+    });
+    return b;
+  }
+  var csvB=mk('CSV (Excel)', function(idx){ downloadBlob(ChatParser.toCSV(state.parsed.messages,idx,nameFn), safeName(title)+'.csv','text/csv;charset=utf-8'); showToast('CSV downloaded'); });
+  var mdB=mk('Markdown', function(idx){ downloadBlob(ChatParser.toMarkdown(state.parsed.messages,idx,title,nameFn), safeName(title)+'.md','text/markdown;charset=utf-8'); showToast('Markdown downloaded'); });
+  var htmlB=mk('HTML file', function(idx){ downloadBlob(ChatParser.toStandaloneHTML(state.parsed.messages,idx,title,nameFn), safeName(title)+'.html','text/html;charset=utf-8'); showToast('HTML downloaded'); });
+  var printB=mk('🖨 Print / PDF', function(idx){
+    if(idx.length>8000 && !confirm('Print '+idx.length.toLocaleString()+' messages? That is a very long document.')) return;
+    printChat(idx, title, nameFn);
+  });
+  p.appendChild(rowOf(el('label',null,'Scope'),scopeSel));
+  p.appendChild(rowOf(el('label',null,'From'),fromIn,el('label',null,'To'),toIn));
+  p.appendChild(rowOf(csvB,mdB,htmlB,printB));
+  p.appendChild(el('p','privacy','Files are created on this device. Media files themselves are not embedded; their names are listed. Print opens your browser print dialog — choose “Save as PDF” there.'));
+}
+function printChat(idx, title, nameFn){
+  var area=$('printArea'); area.innerHTML='';
+  area.appendChild(el('h1',null,title));
+  idx.forEach(function(i){
+    var m=state.parsed.messages[i]; if(!m) return;
+    var d=el('div','pm');
+    var meta=el('div','pmeta',(m.ts?fmtDay(m.ts)+' '+fmtTime(m.ts):'')+(m.sender?' · '+nameFn(m.sender):''));
+    var body=m.kind==='media'&&m.file?('[file: '+m.file+']'+(m.caption?'\n'+m.caption:'')):(m.kind==='omitted'?'[media omitted]':(m.text||m.caption||''));
+    var t=el('div','pt',body); t.setAttribute('dir','auto');
+    d.appendChild(meta); d.appendChild(t); area.appendChild(d);
+  });
+  setTimeout(function(){ window.print(); },60);
+}
+window.addEventListener('afterprint', function(){ $('printArea').innerHTML=''; });
+
+// ---------- Stats ----------
+function fmtDur(ms){
+  if(ms==null) return '—';
+  var s=Math.round(ms/1000);
+  if(s<60) return s+'s';
+  var m=Math.round(s/60); if(m<60) return m+' min';
+  var h=Math.round(m/60*10)/10; if(h<48) return h+' h';
+  return Math.round(h/24*10)/10+' days';
+}
+function showStatsPanel(){
+  var p=openPanel('stats','📊 Chat statistics'); if(!p) return;
+  var st=ChatParser.computeStats(state.parsed.messages, state.parsed.participants);
+  var card=el('div','statcard');
+  var hideRow=rowOf();
+  var hideB=el('button',null,state.hideNames?'👁 Show names':'🙈 Hide names');
+  hideB.addEventListener('click', function(){ toggleHideNames(); state.panelKind=null; showStatsPanel(); });
+  var copyB=el('button',null,'📋 Copy summary');
+  copyB.addEventListener('click', function(){ copyText(statsSummary(st)); });
+  hideRow.appendChild(hideB); hideRow.appendChild(copyB);
+  card.appendChild(hideRow);
+  var grid=el('div','statgrid');
+  function box(v,k){ var b=el('div','statbox'); b.appendChild(el('div','v',String(v))); b.appendChild(el('div','k',k)); grid.appendChild(b); }
+  box(st.total.toLocaleString(),'messages');
+  box(st.activeDays.toLocaleString(),'active days');
+  box(st.streak.length.toLocaleString()+' days','longest streak'+(st.streak.from?' ('+st.streak.from+' → '+st.streak.to+')':''));
+  box(st.busiestDay?st.busiestDay.count.toLocaleString():'—','busiest day'+(st.busiestDay?' ('+st.busiestDay.date+')':''));
+  box(st.busiestHour?st.busiestHour.hour+':00':'—','busiest hour'+(st.busiestHour?' ('+st.busiestHour.count.toLocaleString()+' messages)':''));
+  box((st.types.photo+st.types.video).toLocaleString(),'photos + videos');
+  box(st.types.voice.toLocaleString(),'voice notes');
+  box(st.types.link.toLocaleString(),'messages with links');
+  card.appendChild(grid);
+  if(st.first) card.appendChild(el('p',null,'First: '+fmtDay(st.first.ts)+' '+fmtTime(st.first.ts)+' · '+displayName(st.first.sender)));
+  if(st.last) card.appendChild(el('p',null,'Last: '+fmtDay(st.last.ts)+' '+fmtTime(st.last.ts)+' · '+displayName(st.last.sender)));
+  card.appendChild(el('h3',null,'Per person'));
+  var table=document.createElement('table');
+  var thead=document.createElement('tr');
+  ['Person','Messages','Share','Starts','Median reply','Photos','Videos','Voice','Links'].forEach(function(h){ thead.appendChild(el('th',null,h)); });
+  table.appendChild(thead);
+  st.people.forEach(function(pp){
+    var tr=document.createElement('tr');
+    [displayName(pp.name),pp.count.toLocaleString(),pp.percent+'%',pp.starts.toLocaleString(),fmtDur(pp.medianResponseMs),
+     pp.photo.toLocaleString(),pp.video.toLocaleString(),pp.voice.toLocaleString(),pp.link.toLocaleString()]
+     .forEach(function(v){ tr.appendChild(el('td',null,String(v))); });
+    table.appendChild(tr);
+  });
+  card.appendChild(table);
+  card.appendChild(el('p','privacy','“Starts” = first message after 6+ hours of silence. Median reply counts replies within 6 hours.'));
+  // heatmap 7 x 24
+  card.appendChild(el('h3',null,'When you talk (day × hour)'));
+  var heat=el('div','heat');
+  var max=1; st.heat.forEach(function(r){ r.forEach(function(c){ if(c>max)max=c; }); });
+  heat.appendChild(el('div','hl',''));
+  for(var h=0;h<24;h++) heat.appendChild(el('div','hl',h%6===0?String(h):''));
+  var DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  st.heat.forEach(function(r,d){
+    heat.appendChild(el('div','hl',DAYS[d]));
+    r.forEach(function(c,h){
+      var cell=el('div','cell');
+      if(c>0) cell.style.background='rgba(37,211,102,'+(0.15+0.85*c/max).toFixed(2)+')';
+      cell.title=DAYS[d]+' '+h+':00 — '+c+' messages';
+      heat.appendChild(cell);
+    });
+  });
+  card.appendChild(heat);
+  if(st.topEmoji.length){
+    card.appendChild(el('h3',null,'Top emoji'));
+    var chips=el('div','chips');
+    st.topEmoji.forEach(function(e){ chips.appendChild(el('span',null,e.key+' '+e.count.toLocaleString())); });
+    card.appendChild(chips);
+  }
+  if(st.topWords.length){
+    card.appendChild(el('h3',null,'Top words'));
+    var wchips=el('div','chips');
+    st.topWords.forEach(function(w){ var sp=el('span',null,w.key+' '+w.count.toLocaleString()); sp.setAttribute('dir','auto'); wchips.appendChild(sp); });
+    card.appendChild(wchips);
+  }
+  p.appendChild(card);
+}
+function statsSummary(st){
+  var lines=['📊 '+(state.hideNames?'Chat':state.chatName)+' — '+st.total.toLocaleString()+' messages, '+st.activeDays+' active days'];
+  st.people.forEach(function(pp){ lines.push(displayName(pp.name)+': '+pp.count.toLocaleString()+' ('+pp.percent+'%), starts '+pp.starts+', median reply '+fmtDur(pp.medianResponseMs)); });
+  if(st.busiestDay) lines.push('Busiest day: '+st.busiestDay.date+' ('+st.busiestDay.count+')');
+  lines.push('Longest streak: '+st.streak.length+' days');
+  if(st.topEmoji.length) lines.push('Top emoji: '+st.topEmoji.slice(0,5).map(function(e){return e.key+' '+e.count;}).join('  '));
+  return lines.join('\n');
+}
+function toggleHideNames(){
+  state.hideNames=!state.hideNames;
+  $('hideBtn').classList.toggle('active', state.hideNames);
+  $('hideBtn').textContent=state.hideNames?'👁 Show names':'🙈 Hide names';
+  updateStatsLine();
+  renderChunk(state.start,false);
+}
+
+
+// Wiring
+function pick(){ $('file').value=''; $('file').click(); }
+$('openBtn').addEventListener('click', pick);
+$('openBtn2').addEventListener('click', pick);
+$('backBtn').addEventListener('click', function(){ if (state.tgChats) showChatPicker(state.tgChats); });
+$('lbClose').addEventListener('click', closeLightbox);
+$('lightbox').addEventListener('click', function(ev){ if (ev.target.id==='lightbox' || ev.target.id==='lbBody') closeLightbox(); });
+$('file').addEventListener('change', function(e){ if (e.target.files[0]) loadFile(e.target.files[0]); });
+$('prevBtn').addEventListener('click', function(){ renderChunk(state.start-CHUNK, true); });
+$('nextBtn').addEventListener('click', function(){ renderChunk(state.start+CHUNK, true); });
+$('searchBtn').addEventListener('click', doSearch);
+$('dateBtn').addEventListener('click', showDatePanel);
+$('filterBtn').addEventListener('click', showFilterPanel);
+$('bmBtn').addEventListener('click', showBookmarksPanel);
+$('exportBtn').addEventListener('click', showExportPanel);
+$('statsBtn').addEventListener('click', showStatsPanel);
+$('hideBtn').addEventListener('click', toggleHideNames);
+$('bmFile').addEventListener('change', async function(e){
+  var f=e.target.files[0]; if(!f) return;
+  try{
+    var data=JSON.parse(await f.text());
+    var list=data.bookmarks||data;
+    var resolved=ChatParser.resolveBookmarks(state.parsed.messages, list);
+    resolved.forEach(function(i){ if(state.bookmarks.indexOf(i)<0) state.bookmarks.push(i); });
+    state.bookmarks.sort(function(a,b){return a-b;});
+    saveBookmarks(); renderChunk(state.start,false);
+    showToast(resolved.length+' bookmarks imported');
+    state.panelKind=null; showBookmarksPanel();
+  }catch(err){ showToast('Could not import bookmarks: '+err.message); }
+});
+$('q').addEventListener('keydown', function(e){ if (e.key==='Enter') doSearch(); });
+$('meSel').addEventListener('change', function(){ state.me=this.value||null; renderChunk(state.start, false); });
+$('dmyBtn').addEventListener('click', function(){
+  if (!state.parsed || state.rawText === undefined) return;
+  parseAndRender(state.rawText, state.rawMedia, !state.parsed.dayFirst);
+});
+function fallbackCopy(t){
+  var ta=document.createElement('textarea');
+  ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  ta.remove();
+}
+function showToast(msg){
+  var el=$('toast'); el.textContent=msg; el.style.display='block';
+  clearTimeout(state.toastT);
+  state.toastT=setTimeout(function(){ el.style.display='none'; }, 1600);
+}
+function copyText(t){
+  var done=function(){ showToast('Copied'); };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(done, function(){ fallbackCopy(t); done(); });
+  } else { fallbackCopy(t); done(); }
+}
+var pressTimer=null, pressStart=null;
+wrap.addEventListener('pointerdown', function(e){
+  var b = e.target.closest ? e.target.closest('.msg') : null;
+  if (!b) return;
+  pressStart = {x:e.clientX, y:e.clientY};
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(function(){
+    var m = msgAt(b);
+    if (!m || m.system) return;
+    var t = (m.text || m.caption || '').trim();
+    state.suppressClickUntil = Date.now() + 800; showMsgMenu(b, t);
+  }, 550);
+});
+['pointerup','pointercancel'].forEach(function(ev){
+  wrap.addEventListener(ev, function(){ clearTimeout(pressTimer); });
+});
+wrap.addEventListener('pointermove', function(e){
+  if (pressStart && (Math.abs(e.clientX-pressStart.x)>10 || Math.abs(e.clientY-pressStart.y)>10)) clearTimeout(pressTimer);
+});
+wrap.addEventListener('contextmenu', function(e){
+  if (e.target.closest && e.target.closest('.msg')) e.preventDefault();
+});
+
+function msgAt(b){
+  var idx = parseInt((b.id||'').slice(1), 10);
+  if (isNaN(idx) && b.getAttribute('data-idxs')) idx = parseInt(b.getAttribute('data-idxs').split(',')[0], 10);
+  return (state.parsed && !isNaN(idx)) ? state.parsed.messages[idx] : null;
+}
+wrap.addEventListener('click', function(e){
+  if (state.suppressClickUntil && Date.now() < state.suppressClickUntil) return;
+  if (!e.target.closest) return;
+  if (e.target.closest('a') || e.target.closest('.media') || e.target.closest('.fsbtn')) return;
+  var b = e.target.closest('.msg');
+  if (!b) return;
+  var m = msgAt(b);
+  if (!m || m.system) return;
+  var t = (m.text || m.caption || '').trim();
+  showMsgMenu(b, t);
+});
+
+var menuText = '', menuIdx = null;
+function closeMsgMenu(){ $('msgmenu').style.display='none'; }
+function msgIdxAt(b){
+  var idx = parseInt((b.id||'').slice(1), 10);
+  if (isNaN(idx) && b.getAttribute('data-idxs')) idx = parseInt(b.getAttribute('data-idxs').split(',')[0], 10);
+  return isNaN(idx) ? null : idx;
+}
+function showMsgMenu(anchorEl, text, idx){
+  menuText = text; menuIdx = (idx===undefined? msgIdxAt(anchorEl) : idx);
+  $('mmCopy').style.display = text ? '' : 'none';
+  $('mmBookmark').textContent = (menuIdx!==null && state.bookmarks.indexOf(menuIdx)>=0) ? '🔖 Remove bookmark' : '🔖 Bookmark';
+  var menu = $('msgmenu');
+  menu.style.visibility = 'hidden'; menu.style.display = 'block';
+  var r = anchorEl.getBoundingClientRect();
+  var mw = menu.offsetWidth, mh = menu.offsetHeight;
+  var left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8));
+  var top = r.top - mh - 8;
+  if (top < 8) top = Math.min(r.bottom + 8, window.innerHeight - mh - 8);
+  menu.style.left = left + 'px'; menu.style.top = top + 'px';
+  menu.style.visibility = ''; 
+}
+$('mmCopy').addEventListener('click', function(){ closeMsgMenu(); if (menuText) copyText(menuText); });
+$('mmBookmark').addEventListener('click', function(){ var i=menuIdx; closeMsgMenu(); if (i!==null) toggleBookmark(i); });
+document.addEventListener('pointerdown', function(e){
+  var menu = $('msgmenu');
+  if (menu.style.display !== 'none' && !menu.contains(e.target)) closeMsgMenu();
+});
+main.addEventListener('scroll', closeMsgMenu);
+
+var dd=$('drop');
+['dragover','dragleave','drop'].forEach(function(ev){
+  dd.addEventListener(ev, function(e){ e.preventDefault(); });
+});
+dd.addEventListener('drop', function(e){
+  var f=e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+})();
+</script>
+</body>
+</html>
