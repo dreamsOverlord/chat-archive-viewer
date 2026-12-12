@@ -3,7 +3,7 @@
 Read your exported WhatsApp and Telegram chats in a single offline HTML file.
 No upload, no account, no server — your chats never leave your device.
 
-**[Download `chat-archive-viewer.html`](https://github.com/dreamsOverlord/chat-archive-viewer/releases/download/1.0.0/chat-archive-viewer.html)**,
+**[Download `chat-archive-viewer.html`](https://github.com/dreamsOverlord/chat-archive-viewer/releases/download/1.0.1/chat-archive-viewer.html)**,
 open it in any modern browser, and pick your export file. That is the whole
 installation: one file, about 120 KB, works fully offline (including from
 `file://` on a phone).
@@ -53,7 +53,7 @@ installation: one file, about 120 KB, works fully offline (including from
 
 ## How to use
 
-1. Download [`chat-archive-viewer.html`](https://github.com/dreamsOverlord/chat-archive-viewer/releases/download/1.0.0/chat-archive-viewer.html).
+1. Download [`chat-archive-viewer.html`](https://github.com/dreamsOverlord/chat-archive-viewer/releases/download/1.0.1/chat-archive-viewer.html).
 2. Open it in your browser (double-tap / double-click is enough).
 3. Tap **Open export…** and choose your WhatsApp `.zip`/`.txt` or Telegram
    export `.zip`/`result.json`/`messages.html`.
