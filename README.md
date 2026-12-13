@@ -8,6 +8,11 @@ open it in any modern browser, and pick your export file. That is the whole
 installation: one file, about 120 KB, works fully offline (including from
 `file://` on a phone).
 
+<p align="center">
+  <img src="chat-view.jpg" width="320" alt="Chat view on a phone">
+  <img src="hide-names.jpg" width="320" alt="Hide Names mode (Person A/B)">
+</p>
+
 ## Privacy
 
 - The viewer is a single self-contained HTML file. It makes **zero network
