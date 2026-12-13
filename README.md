@@ -9,8 +9,8 @@ installation: one file, about 120 KB, works fully offline (including from
 `file://` on a phone).
 
 <p align="center">
-  <img src="chat-view.jpg" width="320" alt="Chat view on a phone">
-  <img src="hide-names.jpg" width="320" alt="Hide Names mode (Person A/B)">
+  <img src="assets/chat-view.jpg" width="320" alt="Chat view on a phone">
+  <img src="assets/hide-names.jpg" width="320" alt="Hide Names mode (Person A/B)">
 </p>
 
 ## Privacy
